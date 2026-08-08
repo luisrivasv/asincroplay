@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#07111c" />
+  <title>Asincronías · Entrenador Ventilatorio v0.1</title>
+  
+  <style>
+
+:root{
+  --bg:#04090f;
+  --panel:#08131f;
+  --panel2:#0b1826;
+  --line:#1e3041;
+  --text:#eef7ff;
+  --muted:#94a7b9;
+  --blue:#39a5ff;
+  --green:#7dff38;
+  --yellow:#ffd238;
+  --accent:#21d7a3;
+  --danger:#ff4e69;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:radial-gradient(circle at 50% 0,#0b1724,#04090f 45%);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{min-height:100vh}
+.topbar{
+  height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;
+  border-bottom:1px solid #142334;background:rgba(4,9,15,.92);position:sticky;top:0;z-index:10;backdrop-filter:blur(10px)
+}
+.brand{font-size:22px;font-weight:800;letter-spacing:.5px}
+.subtitle{font-size:12px;color:var(--muted);margin-top:2px}
+.version{color:var(--accent);font-weight:700;margin-left:6px}
+.scorebox{display:flex;gap:10px;align-items:center;font-size:13px}
+.live-dot{width:9px;height:9px;border-radius:50%;background:var(--danger);box-shadow:0 0 12px var(--danger)}
+.app-shell{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;padding:14px;max-width:1600px;margin:auto}
+.sidebar,.workspace{display:flex;flex-direction:column;gap:14px}
+.card{background:linear-gradient(180deg,rgba(12,27,42,.98),rgba(7,17,27,.98));border:1px solid #16283a;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.22)}
+.sidebar .card{padding:16px}
+h2{font-size:16px;margin:0 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:13px;line-height:1.45;color:#c9d7e4}
+.grid-data{display:grid;grid-template-columns:1fr auto;gap:7px 12px;font-size:13px}
+.grid-data span{color:var(--muted)}
+.controls label{display:flex;justify-content:space-between;font-size:13px;margin-top:12px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.button-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+button{
+  border:1px solid #29445f;background:#0d1b2a;color:var(--text);padding:11px 12px;border-radius:10px;
+  cursor:pointer;font-weight:650
+}
+button:hover{background:#11243a}
+button.primary{background:#0a68f0;border-color:#1479ff}
+button.ghost{background:#10172a;border-color:#384b70;color:#bfcaff}
+.monitor{padding:12px;position:relative}
+.monitor-head{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 9px}
+.monitor-title{font-weight:800;margin-right:12px}
+.legend{display:flex;gap:14px;font-size:12px}
+.legend .p{color:var(--blue)} .legend .f{color:var(--green)} .legend .v{color:var(--yellow)}
+#waveCanvas{
+  display:block;width:100%;height:560px;border-radius:10px;background:#02070c;border:1px solid #142334
+}
+.monitor-values{
+  position:absolute;right:24px;top:70px;width:122px;display:grid;gap:14px;pointer-events:none
+}
+.monitor-values div{background:rgba(2,8,13,.76);border-left:2px solid #23425d;padding:8px 10px;border-radius:6px}
+.monitor-values span,.monitor-values small{display:block;color:var(--muted);font-size:11px}
+.monitor-values b{font-size:24px;line-height:1.1}
+.quiz{padding:16px}
+.quiz-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.quiz-header p{font-size:12px;margin:4px 0 0}
+.hint{padding:11px 12px;border-radius:10px;background:#15152b;border:1px solid #3f3b72;color:#ddd9ff;margin:10px 0;font-size:13px}
+.hidden{display:none}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+.answers button{text-align:left}
+.answers button.correct{border-color:#2be39c;background:#0e392d}
+.answers button.wrong{border-color:#ff5c72;background:#3a1720}
+.feedback{margin-top:12px;padding:12px;border-radius:10px;background:#06101a;color:#c4d2de;font-size:13px;line-height:1.45}
+.learning{padding:16px}
+.learning p{font-size:13px;color:#c6d3de;line-height:1.45}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.metrics div{padding:12px;border-radius:10px;background:#07111b;border:1px solid #152638}
+.metrics span{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}
+.metrics b{font-size:17px}
+@media(max-width:900px){
+  .app-shell{grid-template-columns:1fr}
+  .sidebar{order:2}
+  .workspace{order:1}
+  #waveCanvas{height:440px}
+  .monitor-values{display:none}
+  .answers{grid-template-columns:1fr}
+  .metrics{grid-template-columns:1fr}
+}
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="brand">ASINCRONÍAS</div>
+      <div class="subtitle">Entrenador ventilatorio <span class="version">v0.1</span></div>
+    </div>
+    <div class="scorebox">
+      <span id="liveDot" class="live-dot"></span>
+      <span id="statusText">EN VIVO</span>
+      <strong id="score">0 pts</strong>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <aside class="sidebar">
+      <section class="card">
+        <h2>Caso 01</h2>
+        <p class="muted">EPOC reagudizado · VCV</p>
+        <div class="grid-data">
+          <span>VT</span><b>420 mL</b>
+          <span>FR</span><b id="frDisplay">20 rpm</b>
+          <span>PEEP</span><b id="peepDisplay">5 cmH₂O</b>
+          <span>Flujo</span><b id="flowDisplay">45 L/min</b>
+          <span>Trigger</span><b id="triggerDisplay">-2 cmH₂O</b>
+          <span>R</span><b>18 cmH₂O/L/s</b>
+          <span>Cest</span><b>42 mL/cmH₂O</b>
+        </div>
+      </section>
+
+      <section class="card controls">
+        <h2>Controles</h2>
+
+        <label>FR <span id="frValue">20</span> rpm</label>
+        <input id="fr" type="range" min="10" max="30" value="20" step="1">
+
+        <label>PEEP <span id="peepValue">5</span> cmH₂O</label>
+        <input id="peep" type="range" min="0" max="12" value="5" step="1">
+
+        <label>Flujo insp. <span id="flowValue">45</span> L/min</label>
+        <input id="flow" type="range" min="30" max="80" value="45" step="1">
+
+        <label>Trigger presión <span id="triggerValue">-2</span> cmH₂O</label>
+        <input id="trigger" type="range" min="-5" max="-0.5" value="-2" step="0.5">
+
+        <div class="button-row">
+          <button id="pauseBtn" class="primary">⏸ Pausar</button>
+          <button id="resetBtn">↺ Reiniciar</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Objetivo</h2>
+        <p class="small">
+          Observa las curvas. Hay esfuerzos inspiratorios que no siempre logran gatillar el ventilador.
+          Identifica la asincronía y luego prueba ajustes.
+        </p>
+      </section>
+    </aside>
+
+    <section class="workspace">
+      <section class="monitor card">
+        <div class="monitor-head">
+          <div>
+            <span class="monitor-title">MONITOR</span>
+            <span class="muted">20 s · velocidad 1×</span>
+          </div>
+          <div class="legend">
+            <span class="p">Presión</span>
+            <span class="f">Flujo</span>
+            <span class="v">Volumen</span>
+          </div>
+        </div>
+
+        <canvas id="waveCanvas"></canvas>
+
+        <div class="monitor-values">
+          <div><span>P pico</span><b id="pPeak">22</b><small>cmH₂O</small></div>
+          <div><span>PEEP total</span><b id="peepTotal">7.1</b><small>cmH₂O</small></div>
+          <div><span>FR total</span><b id="frTotal">20</b><small>rpm</small></div>
+          <div><span>VT exh.</span><b>415</b><small>mL</small></div>
+        </div>
+      </section>
+
+      <section class="quiz card">
+        <div class="quiz-header">
+          <div>
+            <h2>¿Qué asincronía estás viendo?</h2>
+            <p class="muted">Puedes pausar la pantalla antes de responder.</p>
+          </div>
+          <button id="hintBtn" class="ghost">? Pista</button>
+        </div>
+
+        <div id="hintBox" class="hint hidden">
+          Fíjate en pequeñas deflexiones de presión/flujo durante la espiración que no van seguidas de una insuflación.
+        </div>
+
+        <div class="answers">
+          <button data-answer="ineffective">A. Trigger inefectivo</button>
+          <button data-answer="auto">B. Auto-trigger</button>
+          <button data-answer="double">C. Doble trigger</button>
+          <button data-answer="early">D. Ciclado precoz</button>
+        </div>
+
+        <div id="feedback" class="feedback">
+          <strong>Modo entrenamiento:</strong> responde y luego modifica los parámetros para ver si disminuyen los esfuerzos inefectivos.
+        </div>
+      </section>
+
+      <section class="learning card">
+        <h2>Lectura fisiológica · v0.1</h2>
+        <p>
+          Este prototipo simula atrapamiento aéreo y esfuerzos inspiratorios que pueden no superar la combinación
+          de PEEP intrínseca + umbral de trigger. No reproduce todavía un modelo pulmonar clínico validado.
+        </p>
+        <div class="metrics">
+          <div><span>Auto-PEEP simulada</span><b id="autoPeepMetric">2.1 cmH₂O</b></div>
+          <div><span>Esfuerzos inefectivos</span><b id="ineffMetric">—</b></div>
+          <div><span>Índice de asincronía</span><b id="aiMetric">—</b></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+
+const canvas = document.getElementById('waveCanvas');
+const ctx = canvas.getContext('2d');
+
+const frInput = document.getElementById('fr');
+const peepInput = document.getElementById('peep');
+const flowInput = document.getElementById('flow');
+const triggerInput = document.getElementById('trigger');
+
+const frValue = document.getElementById('frValue');
+const peepValue = document.getElementById('peepValue');
+const flowValue = document.getElementById('flowValue');
+const triggerValue = document.getElementById('triggerValue');
+
+const frDisplay = document.getElementById('frDisplay');
+const peepDisplay = document.getElementById('peepDisplay');
+const flowDisplay = document.getElementById('flowDisplay');
+const triggerDisplay = document.getElementById('triggerDisplay');
+
+const pauseBtn = document.getElementById('pauseBtn');
+const resetBtn = document.getElementById('resetBtn');
+const hintBtn = document.getElementById('hintBtn');
+const hintBox = document.getElementById('hintBox');
+const feedback = document.getElementById('feedback');
+const scoreEl = document.getElementById('score');
+const liveDot = document.getElementById('liveDot');
+const statusText = document.getElementById('statusText');
+
+const pPeak = document.getElementById('pPeak');
+const peepTotal = document.getElementById('peepTotal');
+const frTotal = document.getElementById('frTotal');
+const autoPeepMetric = document.getElementById('autoPeepMetric');
+const ineffMetric = document.getElementById('ineffMetric');
+const aiMetric = document.getElementById('aiMetric');
+
+let paused = false;
+let score = 0;
+let lastFrame = performance.now();
+let simTime = 0;
+let accumulator = 0;
+let samples = [];
+const sampleDt = 0.025;
+const windowSeconds = 20;
+
+let spontaneousCounter = 0;
+let ineffectiveCounter = 0;
+let lastEffortIndex = -1;
+
+function resizeCanvas(){
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function params(){
+  return {
+    fr:+frInput.value,
+    peep:+peepInput.value,
+    flow:+flowInput.value,
+    trigger:+triggerInput.value
+  }
+}
+
+function simulatedAutoPeep(p){
+  // Prototype educational relationship:
+  // Higher rate and lower inspiratory flow shorten expiratory time and increase simulated trapping.
+  const rateTerm = Math.max(0, (p.fr - 12) * 0.17);
+  const flowRelief = Math.max(0, (p.flow - 45) * 0.045);
+  const peepEffect = p.peep > 8 ? 0.2 : 0;
+  return Math.max(0.2, 0.7 + rateTerm - flowRelief + peepEffect);
+}
+
+function effortEvents(t, p){
+  // deterministic pseudo-random efforts: approx 28/min with variable amplitude
+  const spontPeriod = 60/28;
+  const k = Math.floor(t / spontPeriod);
+  const local = t - k*spontPeriod;
+  const phaseShift = (k % 5) * 0.035;
+  const start = 0.18 + phaseShift;
+  const dur = 0.32;
+  if(local < start || local > start + dur) return null;
+
+  const x = (local-start)/dur;
+  const shape = Math.sin(Math.PI*x);
+  const amp = 2.5 + ((k*37)%5)*0.45;
+  return {k, shape, amp};
+}
+
+function cycleWave(t, p){
+  const T = 60/p.fr;
+  const phase = (t % T);
+  const inspTime = Math.max(0.55, Math.min(1.15, 0.42 + (420/(p.flow*1000/60))));
+  const expTime = Math.max(0.25, T-inspTime);
+
+  const autoPeep = simulatedAutoPeep(p);
+
+  let pressure = p.peep;
+  let flow = 0;
+  let volume = 0;
+
+  if(phase < inspTime){
+    const x = phase/inspTime;
+    const plateau = p.peep + 10 + p.flow*0.16 + autoPeep*0.7;
+    pressure = p.peep + (plateau-p.peep)*(1-Math.exp(-x*8));
+    pressure += 0.55*Math.sin(x*Math.PI*1.4);
+    flow = p.flow * (0.94 - 0.18*x);
+    volume = 420 * (1 - Math.exp(-x*3.1)) / (1-Math.exp(-3.1));
+  } else {
+    const x = (phase-inspTime)/expTime;
+    pressure = p.peep + autoPeep*Math.exp(-x*3.0) + 0.12*Math.sin(t*6);
+    const tau = Math.max(0.22, 0.65 + autoPeep*0.11);
+    flow = -Math.min(68, 420/(tau*16.67))*Math.exp(-x*3.1);
+    volume = 420*Math.exp(-x*3.15);
+  }
+
+  // Inspiratory muscle efforts superimposed. Some fail to trigger a breath.
+  const ev = effortEvents(t,p);
+  let ineffective = false;
+  if(ev){
+    const demand = autoPeep + Math.abs(p.trigger);
+    const canTrigger = ev.amp > demand + 1.0;
+    if(!canTrigger && phase > inspTime + 0.12){
+      ineffective = true;
+      pressure -= ev.shape * Math.min(2.1, ev.amp*0.45);
+      flow += ev.shape * (5.5 + ev.amp*1.8);
+
+      if(ev.k !== lastEffortIndex && ev.shape > 0.15){
+        lastEffortIndex = ev.k;
+        spontaneousCounter++;
+        ineffectiveCounter++;
+      }
+    } else if(ev.k !== lastEffortIndex && ev.shape > 0.15){
+      lastEffortIndex = ev.k;
+      spontaneousCounter++;
+    }
+  }
+
+  return {pressure,flow,volume,autoPeep, ineffective, inspTime};
+}
+
+function addSample(){
+  const p = params();
+  const wave = cycleWave(simTime,p);
+  samples.push({t:simTime,...wave});
+  while(samples.length && samples[0].t < simTime-windowSeconds) samples.shift();
+  simTime += sampleDt;
+}
+
+function mapY(v, min,max, top,height){
+  return top + height - (v-min)/(max-min)*height;
+}
+
+function drawGrid(left, right, top, height, min,max, label, color){
+  const width=right-left;
+  ctx.strokeStyle='#0e2030';
+  ctx.lineWidth=1;
+  for(let i=0;i<=5;i++){
+    const y=top+i*height/5;
+    ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
+  }
+  for(let i=0;i<=10;i++){
+    const x=left+i*width/10;
+    ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+height);ctx.stroke();
+  }
+  ctx.fillStyle=color;
+  ctx.font='12px system-ui';
+  ctx.fillText(label,left+6,top+16);
+  ctx.fillStyle='#7890a3';
+  ctx.font='10px system-ui';
+  ctx.fillText(max.toString(),left-30,top+10);
+  ctx.fillText(min.toString(),left-30,top+height);
+  // zero line
+  if(min<0 && max>0){
+    const zy=mapY(0,min,max,top,height);
+    ctx.strokeStyle='#42566b';
+    ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(left,zy);ctx.lineTo(right,zy);ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawTrace(key,min,max,top,height,color,left,right){
+  if(samples.length<2) return;
+  const width=right-left;
+  ctx.strokeStyle=color;
+  ctx.lineWidth=1.8;
+  ctx.beginPath();
+  samples.forEach((s,i)=>{
+    const x = right - ((simTime-s.t)/windowSeconds)*width;
+    const y = mapY(s[key],min,max,top,height);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+}
+
+function draw(){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle='#02070c';ctx.fillRect(0,0,w,h);
+
+  const left=50,right=w-145;
+  const topPad=22;
+  const gap=22;
+  const rowH=(h-topPad*2-gap*2)/3;
+
+  drawGrid(left,right,topPad,rowH,-5,35,'PRESIÓN (cmH₂O)','#39a5ff');
+  drawGrid(left,right,topPad+rowH+gap,rowH,-80,80,'FLUJO (L/min)','#7dff38');
+  drawGrid(left,right,topPad+(rowH+gap)*2,rowH,0,600,'VOLUMEN (mL)','#ffd238');
+
+  drawTrace('pressure',-5,35,topPad,rowH,'#39a5ff',left,right);
+  drawTrace('flow',-80,80,topPad+rowH+gap,rowH,'#7dff38',left,right);
+  drawTrace('volume',0,600,topPad+(rowH+gap)*2,rowH,'#ffd238',left,right);
+
+  // scan line
+  ctx.strokeStyle='rgba(255,255,255,.18)';
+  ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(right-2,topPad);ctx.lineTo(right-2,h-topPad);ctx.stroke();
+
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+function updateMetrics(){
+  const p=params();
+  const a=simulatedAutoPeep(p);
+  const demand=a+Math.abs(p.trigger);
+  pPeak.textContent=Math.round(p.peep+10+p.flow*.16+a*.7);
+  peepTotal.textContent=(p.peep+a).toFixed(1);
+  frTotal.textContent=p.fr;
+  autoPeepMetric.textContent=a.toFixed(1)+' cmH₂O';
+  ineffMetric.textContent=ineffectiveCounter ? ineffectiveCounter.toString() : '0';
+  const ai=spontaneousCounter ? Math.round(ineffectiveCounter/spontaneousCounter*100) : 0;
+  aiMetric.textContent=ai+'%';
+}
+
+function syncLabels(){
+  const p=params();
+  frValue.textContent=p.fr; peepValue.textContent=p.peep; flowValue.textContent=p.flow; triggerValue.textContent=p.trigger;
+  frDisplay.textContent=p.fr+' rpm'; peepDisplay.textContent=p.peep+' cmH₂O'; flowDisplay.textContent=p.flow+' L/min'; triggerDisplay.textContent=p.trigger+' cmH₂O';
+  updateMetrics();
+}
+[frInput,peepInput,flowInput,triggerInput].forEach(el=>el.addEventListener('input',syncLabels));
+syncLabels();
+
+function loop(now){
+  const dt=Math.min(0.05,(now-lastFrame)/1000);
+  lastFrame=now;
+  if(!paused){
+    accumulator+=dt;
+    while(accumulator>=sampleDt){
+      addSample();
+      accumulator-=sampleDt;
+    }
+  }
+  updateMetrics();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+pauseBtn.addEventListener('click',()=>{
+  paused=!paused;
+  pauseBtn.textContent=paused?'▶ Reanudar':'⏸ Pausar';
+  statusText.textContent=paused?'PAUSADO':'EN VIVO';
+  liveDot.style.background=paused?'#f4c542':'#ff4e69';
+  liveDot.style.boxShadow=paused?'0 0 12px #f4c542':'0 0 12px #ff4e69';
+});
+
+resetBtn.addEventListener('click',()=>{
+  frInput.value=20;peepInput.value=5;flowInput.value=45;triggerInput.value=-2;
+  samples=[];simTime=0;spontaneousCounter=0;ineffectiveCounter=0;lastEffortIndex=-1;
+  score=0;scoreEl.textContent='0 pts';
+  feedback.innerHTML='<strong>Modo entrenamiento:</strong> responde y luego modifica los parámetros para ver si disminuyen los esfuerzos inefectivos.';
+  document.querySelectorAll('.answers button').forEach(b=>b.classList.remove('correct','wrong'));
+  syncLabels();
+});
+
+hintBtn.addEventListener('click',()=>hintBox.classList.toggle('hidden'));
+
+document.querySelectorAll('.answers button').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.answers button').forEach(b=>b.classList.remove('correct','wrong'));
+    const ok=btn.dataset.answer==='ineffective';
+    btn.classList.add(ok?'correct':'wrong');
+    if(ok){
+      score=Math.max(score,100);
+      scoreEl.textContent=score+' pts';
+      feedback.innerHTML='<strong>Correcto: trigger inefectivo.</strong> Busca deflexiones de presión/flujo durante la espiración sin ciclo ventilatorio. En este caso, la combinación de auto-PEEP simulada y el umbral de trigger impide que algunos esfuerzos disparen el ventilador. Prueba bajar FR o aumentar flujo inspiratorio y observa el cambio.';
+    } else {
+      feedback.innerHTML='<strong>No es esa.</strong> Mira la espiración: aparecen esfuerzos que deforman presión y flujo pero no generan una nueva insuflación.';
+    }
+  });
+});
+
+</script>
+</body>
+</html>
